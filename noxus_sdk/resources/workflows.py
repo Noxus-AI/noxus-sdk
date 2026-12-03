@@ -187,17 +187,39 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         return await self.client.aget(f"/v1/workflows/{workflow_id}/logs/columns")
 
     # ── export / import ────────────────────────────────────────────────
-    def export_preview(self, workflow_id: str, version_id: str | None = None) -> dict:
+    def export_preview(
+        self,
+        workflow_id: str,
+        version_id: str | None = None,
+        *,
+        include_dependencies: bool = True,
+        include_table_rows: bool = True,
+    ) -> dict:
         """What an export would contain, without producing the bundle."""
-        params = {"version_id": version_id} if version_id else {}
+        params: dict = {
+            "include_dependencies": include_dependencies,
+            "include_table_rows": include_table_rows,
+        }
+        if version_id:
+            params["version_id"] = version_id
         return self.client.get(
             f"/v1/workflows/{workflow_id}/export/preview", params=params
         )
 
     async def aexport_preview(
-        self, workflow_id: str, version_id: str | None = None
+        self,
+        workflow_id: str,
+        version_id: str | None = None,
+        *,
+        include_dependencies: bool = True,
+        include_table_rows: bool = True,
     ) -> dict:
-        params = {"version_id": version_id} if version_id else {}
+        params: dict = {
+            "include_dependencies": include_dependencies,
+            "include_table_rows": include_table_rows,
+        }
+        if version_id:
+            params["version_id"] = version_id
         return await self.client.aget(
             f"/v1/workflows/{workflow_id}/export/preview", params=params
         )
@@ -208,11 +230,13 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         version_id: str | None,
         set_active_on_import: bool,
         include_dependencies: bool,
+        include_table_rows: bool,
     ) -> dict:
         params: dict = {
             "version": version,
             "set_active_on_import": set_active_on_import,
             "include_dependencies": include_dependencies,
+            "include_table_rows": include_table_rows,
         }
         if version_id:
             params["version_id"] = version_id
@@ -226,6 +250,7 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         version_id: str | None = None,
         set_active_on_import: bool = False,
         include_dependencies: bool = True,
+        include_table_rows: bool = True,
     ) -> bytes:
         """Export a workflow bundle.
 
@@ -237,7 +262,11 @@ class WorkflowService(BaseService[WorkflowDefinition]):
             "POST",
             f"/v1/workflows/{workflow_id}/export",
             params=self._export_params(
-                version, version_id, set_active_on_import, include_dependencies
+                version,
+                version_id,
+                set_active_on_import,
+                include_dependencies,
+                include_table_rows,
             ),
         )
         return response.content
@@ -250,12 +279,17 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         version_id: str | None = None,
         set_active_on_import: bool = False,
         include_dependencies: bool = True,
+        include_table_rows: bool = True,
     ) -> bytes:
         response = await self.client._arequest(
             "POST",
             f"/v1/workflows/{workflow_id}/export",
             params=self._export_params(
-                version, version_id, set_active_on_import, include_dependencies
+                version,
+                version_id,
+                set_active_on_import,
+                include_dependencies,
+                include_table_rows,
             ),
         )
         return response.content
@@ -268,11 +302,12 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         mode: ImportMode = "clone",
         activate: bool = False,
         dry_run: bool = False,
+        keep_table_rows: List[str] | None = None,
     ) -> List[dict]:
         """Import a bundle produced by ``export``; ``dry_run`` reports without writing."""
         return self.client.post(
             "/v1/workflows/import",
-            import_body(definition, version),
+            import_body(definition, version, keep_table_rows),
             params=import_params(mode, activate, dry_run),
         )
 
@@ -284,9 +319,10 @@ class WorkflowService(BaseService[WorkflowDefinition]):
         mode: ImportMode = "clone",
         activate: bool = False,
         dry_run: bool = False,
+        keep_table_rows: List[str] | None = None,
     ) -> List[dict]:
         return await self.client.apost(
             "/v1/workflows/import",
-            import_body(definition, version),
+            import_body(definition, version, keep_table_rows),
             params=import_params(mode, activate, dry_run),
         )
