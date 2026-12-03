@@ -4,10 +4,11 @@ import asyncio
 import json
 import time
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, AsyncIterator, Iterator, Literal
+from typing import TYPE_CHECKING, AsyncIterator, Iterator, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from noxus_sdk.plugins.jsonrpc import JsonValue
 from noxus_sdk.resources.base import BaseResource, BaseService
 
 if TYPE_CHECKING:
@@ -16,9 +17,18 @@ if TYPE_CHECKING:
 # Which part of a run `RunService.search` looks in.
 SearchIn = Literal["input", "output", "other", "run_id"]
 
+_FINISHED_STATUSES = ("failed", "completed", "awaiting_human_feedback")
+
 
 class RunFailureError(Exception):
-    pass
+    """A run finished as failed, with the reason the run recorded."""
+
+    def __init__(self, status: str, meta: dict | None = None) -> None:
+        meta = meta or {}
+        self.error: str | None = meta.get("error")
+        self.error_code: str | None = meta.get("error_code")
+        self.error_type: str | None = meta.get("error_type")
+        super().__init__(f"{status}: {self.error}" if self.error else status)
 
 
 class RunDeletion(BaseModel):
@@ -43,7 +53,9 @@ def _older_than_iso(value: datetime | str) -> str:
 class RunEvent:
     """A single event from a run's SSE stream."""
 
-    def __init__(self, *, type: str, data: dict[str, Any], redis_id: str | None = None):
+    def __init__(
+        self, *, type: str, data: dict[str, JsonValue], redis_id: str | None = None
+    ):
         self.type = type
         self.data = data
         self.redis_id = redis_id
@@ -71,10 +83,26 @@ class Run(BaseResource):
     finished_at: str | None = None
     output: dict | None = None
 
+    # The reason is a courtesy: reading it must never hide the failure itself.
+    # The workflow-scoped read that refresh() polls carries no meta.
+    def _failure(self) -> RunFailureError:
+        try:
+            meta = self.client.get(f"/v1/runs/{self.id}").get("meta")
+        except Exception:
+            meta = None
+        return RunFailureError(self.status, meta)
+
+    async def _afailure(self) -> RunFailureError:
+        try:
+            meta = (await self.client.aget(f"/v1/runs/{self.id}")).get("meta")
+        except Exception:
+            meta = None
+        return RunFailureError(self.status, meta)
+
     def refresh(self) -> Run:
         response = self.client.get(f"/v1/workflows/{self.workflow_id}/runs/{self.id}")
         for key, value in response.items():
-            if hasattr(self, key):
+            if key in type(self).model_fields:
                 setattr(self, key, value)
         return self
 
@@ -83,7 +111,7 @@ class Run(BaseResource):
             f"/v1/workflows/{self.workflow_id}/runs/{self.id}",
         )
         for key, value in response.items():
-            if hasattr(self, key):
+            if key in type(self).model_fields:
                 setattr(self, key, value)
         return self
 
@@ -159,9 +187,9 @@ class Run(BaseResource):
         *,
         output_only: bool = False,
     ) -> Run | dict | None:
-        if self.status in ("failed", "completed", "awaiting_human_feedback"):
+        if self.status in _FINISHED_STATUSES:
             if self.status == "failed":
-                raise RunFailureError(self.status)
+                raise self._failure()
             return self.output if output_only else self
 
         # Try SSE stream first — no polling, instant notification
@@ -169,17 +197,25 @@ class Run(BaseResource):
             for event in self.stream():
                 if event.is_terminal:
                     break
+                # A run paused for a person keeps its stream open until it resumes,
+                # and the stream replays a resumed run's old pause: stop only on a
+                # pause the run is still in.
+                if event.data.get("workflow_status") in _FINISHED_STATUSES:
+                    self.refresh()
+                    if self.status in _FINISHED_STATUSES:
+                        break
         except Exception:
             # Fall back to polling if SSE fails (e.g. older server)
-            while self.status not in ("failed", "completed", "awaiting_human_feedback"):
-                time.sleep(interval)
-                self.refresh()
+            pass
 
-        # Refresh to get final output/status
+        # The stream can end before the final status and output are persisted.
         self.refresh()
+        while self.status not in _FINISHED_STATUSES:
+            time.sleep(interval)
+            self.refresh()
 
         if self.status == "failed":
-            raise RunFailureError(self.status)
+            raise self._failure()
 
         if output_only:
             return self.output
@@ -191,9 +227,9 @@ class Run(BaseResource):
         *,
         output_only: bool = False,
     ) -> Run | dict | None:
-        if self.status in ("failed", "completed", "awaiting_human_feedback"):
+        if self.status in _FINISHED_STATUSES:
             if self.status == "failed":
-                raise RunFailureError(self.status)
+                raise await self._afailure()
             return self.output if output_only else self
 
         # Try SSE stream first — no polling, instant notification
@@ -201,17 +237,25 @@ class Run(BaseResource):
             async for event in self.astream():
                 if event.is_terminal:
                     break
+                # A run paused for a person keeps its stream open until it resumes,
+                # and the stream replays a resumed run's old pause: stop only on a
+                # pause the run is still in.
+                if event.data.get("workflow_status") in _FINISHED_STATUSES:
+                    await self.arefresh()
+                    if self.status in _FINISHED_STATUSES:
+                        break
         except Exception:
             # Fall back to polling if SSE fails (e.g. older server)
-            while self.status not in ("failed", "completed", "awaiting_human_feedback"):
-                await asyncio.sleep(interval)
-                await self.arefresh()
+            pass
 
-        # Refresh to get final output/status
+        # The stream can end before the final status and output are persisted.
         await self.arefresh()
+        while self.status not in _FINISHED_STATUSES:
+            await asyncio.sleep(interval)
+            await self.arefresh()
 
         if self.status == "failed":
-            raise RunFailureError(self.status)
+            raise await self._afailure()
 
         if output_only:
             return self.output
@@ -266,15 +310,15 @@ class RunService(BaseService[Run]):
         offset: int,
         exact: bool,
         search_in: builtins.list[SearchIn] | None,
-    ) -> dict[str, Any]:
-        body: dict[str, Any] = {
+    ) -> dict[str, JsonValue]:
+        body: dict[str, JsonValue] = {
             "query": query,
             "limit": limit,
             "offset": offset,
             "exact": exact,
         }
         if search_in is not None:
-            body["search_in"] = search_in
+            body["search_in"] = [part for part in search_in]
         return body
 
     def search(
@@ -342,11 +386,11 @@ class RunService(BaseService[Run]):
         workflow_id: str | None,
         expected_count: int | None,
         dry_run: bool,
-    ) -> dict[str, Any]:
-        body: dict[str, Any] = {"dry_run": dry_run}
+    ) -> dict[str, JsonValue]:
+        body: dict[str, JsonValue] = {"dry_run": dry_run}
         if run_ids:
             body["run_ids"] = list(run_ids)
-        filters: dict[str, str] = {}
+        filters: dict[str, JsonValue] = {}
         if older_than is not None:
             filters["to_date"] = _older_than_iso(older_than)
         if workflow_id is not None:
