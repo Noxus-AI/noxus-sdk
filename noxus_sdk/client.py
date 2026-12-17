@@ -44,9 +44,13 @@ class Requester:
         base_url: str | None = None,
         transport: httpx.BaseTransport | httpx.AsyncBaseTransport | None = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        workspace_id: str | None = None,
     ) -> None:
         self.api_key = api_key
         self.extra_headers = extra_headers
+        # The workspace an organization key acts in; a workspace key acts in
+        # its own and needs none.
+        self.workspace_id = workspace_id
         # Explicit argument > NOXUS_BACKEND_URL > production default, resolved
         # at construction time so env changes after import still apply.
         self.base_url = base_url or os.environ.get(
@@ -99,6 +103,8 @@ class Requester:
     # ── request helpers ─────────────────────────────────────────────────
     def _headers(self, headers: dict | None) -> dict:
         headers_ = {"X-API-Key": self.api_key}
+        if self.workspace_id:
+            headers_["X-Workspace-Id"] = self.workspace_id
         if headers:
             headers_.update(headers)
         if self.extra_headers:
@@ -239,13 +245,33 @@ class Requester:
             params=params,
         )
 
+    async def aput(
+        self,
+        url: str,
+        body: Any,  # noqa: ANN401
+        headers: dict | None = None,
+        timeout: int | None = None,
+        params: dict | None = None,
+    ) -> dict:
+        return await self.arequest(
+            "PUT",
+            url,
+            json=body,
+            headers=headers,
+            timeout=timeout,
+            params=params,
+        )
+
     async def adelete(
         self,
         url: str,
         headers: dict | None = None,
         timeout: int | None = None,
+        params: dict | None = None,
     ) -> dict:
-        return await self.arequest("DELETE", url, headers=headers, timeout=timeout)
+        return await self.arequest(
+            "DELETE", url, headers=headers, timeout=timeout, params=params
+        )
 
     def _request(
         self,
@@ -434,13 +460,33 @@ class Requester:
             timeout=timeout,
         )
 
+    def put(
+        self,
+        url: str,
+        body: Any,  # noqa: ANN401
+        headers: dict | None = None,
+        timeout: int | None = None,
+        params: dict | None = None,
+    ) -> Any:  # noqa: ANN401
+        return self.request(
+            "PUT",
+            url,
+            json=body,
+            headers=headers,
+            timeout=timeout,
+            params=params,
+        )
+
     def delete(
         self,
         url: str,
         headers: dict | None = None,
         timeout: int | None = None,
+        params: dict | None = None,
     ) -> Any:  # noqa: ANN401
-        return self.request("DELETE", url, headers=headers, timeout=timeout)
+        return self.request(
+            "DELETE", url, headers=headers, timeout=timeout, params=params
+        )
 
 
 class Client(Requester):
@@ -454,13 +500,14 @@ class Client(Requester):
         load_me: bool = True,
         transport: httpx.BaseTransport | httpx.AsyncBaseTransport | None = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        workspace_id: str | None = None,
     ) -> None:
         from noxus_sdk.resources.admin import AdminService
-        from noxus_sdk.resources.agentflows import AgentFlowService
         from noxus_sdk.resources.analytics import AnalyticsService
         from noxus_sdk.resources.insights import InsightService
         from noxus_sdk.resources.assistants import AgentService
         from noxus_sdk.resources.conversations import ConversationService
+        from noxus_sdk.resources.dashboards import DashboardService
         from noxus_sdk.resources.deployments import DeploymentService
         from noxus_sdk.resources.evaluations import EvaluationService
         from noxus_sdk.resources.files import FileService
@@ -469,6 +516,7 @@ class Client(Requester):
         from noxus_sdk.resources.sandboxes import SandboxService
         from noxus_sdk.resources.tables import TableService
         from noxus_sdk.resources.triggers import TriggerService
+        from noxus_sdk.resources.processes import ProcessService
         from noxus_sdk.resources.variables import VariableService
         from noxus_sdk.resources.workflows import WorkflowService
         from noxus_sdk.workflows import load_node_catalog, set_node_types
@@ -481,6 +529,7 @@ class Client(Requester):
             base_url=base_url,
             transport=transport,
             max_retries=max_retries,
+            workspace_id=workspace_id,
         )
 
         if load_nodes:
@@ -494,7 +543,6 @@ class Client(Requester):
             self.nodes = []
 
         self.workflows = WorkflowService(self)
-        self.agentflows = AgentFlowService(self)
         self.agents = AgentService(self)
         self.conversations = ConversationService(self)
         self.knowledge_bases = KnowledgeBaseService(self)
@@ -507,6 +555,8 @@ class Client(Requester):
         self.triggers = TriggerService(self)
         self.deployments = DeploymentService(self)
         self.variables = VariableService(self)
+        self.processes = ProcessService(self)
+        self.dashboards = DashboardService(self)
         self.analytics = AnalyticsService(self)
         self.insights = InsightService(self)
         if load_me:
@@ -519,7 +569,8 @@ class Client(Requester):
         load_nodes: bool = True,
         load_me: bool = True,
     ) -> Client:
-        """Build a client from ``NOXUS_API_KEY`` / ``NOXUS_BACKEND_URL``."""
+        """Build a client from ``NOXUS_API_KEY`` / ``NOXUS_BACKEND_URL``, and
+        ``NOXUS_WORKSPACE_ID`` for an organization key."""
         api_key = os.environ.get("NOXUS_API_KEY")
         if not api_key:
             raise ValueError("NOXUS_API_KEY is not set")
@@ -529,6 +580,7 @@ class Client(Requester):
             base_url=base_url,
             load_nodes=load_nodes,
             load_me=load_me,
+            workspace_id=os.environ.get("NOXUS_WORKSPACE_ID"),
         )
 
     def get_nodes(self) -> list[dict]:

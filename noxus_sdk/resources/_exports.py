@@ -16,14 +16,28 @@ ExportFormat = Literal["auto", "v3", "v4"]
 ImportMode = Literal["clone", "version", "replace"]
 
 
-def import_body(definition: str | bytes, version: ExportFormat) -> dict[str, Any]:
-    """Bundles come back from ``export`` as bytes; accept them without ceremony."""
-    return {
+def import_body(
+    definition: str | bytes,
+    version: ExportFormat,
+    keep_table_rows: list[str] | None = None,
+    table_targets: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Bundles come back from ``export`` as bytes; accept them without ceremony.
+
+    ``keep_table_rows`` names tables of the bundle, by their id in it, whose
+    matching table in the workspace keeps its rows. ``table_targets`` maps a
+    bundle table its dashboards read to a workspace table they read instead."""
+    body: dict[str, Any] = {
         "definition": definition.decode()
         if isinstance(definition, bytes)
         else definition,
         "version": version,
     }
+    if keep_table_rows:
+        body["keep_table_rows"] = keep_table_rows
+    if table_targets:
+        body["table_targets"] = table_targets
+    return body
 
 
 def import_params(mode: ImportMode, activate: bool, dry_run: bool) -> dict[str, Any]:

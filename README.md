@@ -58,7 +58,7 @@ settings = ConversationSettings(
     temperature=0.7,
     max_tokens=150,
     tools=[],
-    extra_instructions="Please be concise."
+    extra_instructions="Please be concise.",
 )
 
 conversation = client.conversations.create(name="New Conversation", settings=settings)
@@ -86,7 +86,9 @@ from noxus_sdk.workflows import WorkflowDefinition
 workflow_def = WorkflowDefinition(name="Simple Workflow")
 
 # Add nodes to the workflow
-input_node = workflow_def.node("InputNode").config(label="Fixed Input", fixed_value=True, value="Write a joke.", type="str")
+input_node = workflow_def.node("InputNode").config(
+    label="Fixed Input", fixed_value=True, value="Write a joke.", type="str"
+)
 ai_node = workflow_def.node("TextGenerationNode").config(
     template="Please insert a fact about an animal after fulfilling the following request: ((Input 1))",
     model=["gpt-4o-mini"],
@@ -112,9 +114,15 @@ workflow_def = WorkflowDefinition(name="Complex Workflow")
 
 # Add nodes in sequence
 input_node = workflow_def.node("InputNode")
-text_generator = workflow_def.node("TextGenerationNode").config(template="Write an essay on ((Input 1)).")
-summarizer = workflow_def.node("SummaryNode").config(summary_format="Concise", summary_topic="Summarize the essay in around 300 words.")
-compose = workflow_def.node("ComposeTextNode").config(template="Summary: \n\n ((Input 1)) \n\n Extended text: \n ((Input 2))")
+text_generator = workflow_def.node("TextGenerationNode").config(
+    template="Write an essay on ((Input 1))."
+)
+summarizer = workflow_def.node("SummaryNode").config(
+    summary_format="Concise", summary_topic="Summarize the essay in around 300 words."
+)
+compose = workflow_def.node("ComposeTextNode").config(
+    template="Summary: \n\n ((Input 1)) \n\n Extended text: \n ((Input 2))"
+)
 output = workflow_def.node("OutputNode")
 
 # Create a branched workflow with multiple paths
@@ -151,14 +159,16 @@ print(f"Workflow ID: {workflow.id}, Name: {workflow.name}")
 You can also update existing workflows if needed. Let's update the `Complex Workflow` from the example above:
 
 ```python
-#We fetch the workflow to update
+# We fetch the workflow to update
 workflow_to_update = client.workflows.get(workflow_id="workflow_id_here")
 
 # Update existing workflow name
 workflow_to_update.name = "Essay Writer"
 
 # Let's add an extra input with the author of the workflow
-author_input = workflow_to_update.node("InputNode").config(label="Author", fixed_value=True, value="John Peter Table", type="str")
+author_input = workflow_to_update.node("InputNode").config(
+    label="Author", fixed_value=True, value="John Peter Table", type="str"
+)
 # We update the compose node config and connection (notice how we use the label)
 compose = [w for w in workflow_to_update.nodes if w.type == "ComposeTextNode"][0]
 compose.config(
@@ -221,9 +231,7 @@ Each node type has specific configuration options that can be set using the `con
 ```python
 # Configure an input node with a fixed value
 input_node = workflow.node("InputNode").config(
-    label="Input 1",
-    fixed_value=True,
-    value="This is a fixed input"
+    label="Input 1", fixed_value=True, value="This is a fixed input"
 )
 
 # Configure a text generation node with specific parameters
@@ -266,7 +274,7 @@ from noxus_sdk.resources.knowledge_bases import (
     KnowledgeBaseSettings,
     KnowledgeBaseIngestion,
     KnowledgeBaseRetrieval,
-    KnowledgeBaseHybridSettings
+    KnowledgeBaseHybridSettings,
 )
 
 # Define knowledge base components
@@ -281,7 +289,7 @@ settings = KnowledgeBaseSettings(
     retrieval=KnowledgeBaseRetrieval(
         type="hybrid_reranking",
         hybrid_settings={"fts_weight": 0.3},
-        reranker_settings={}
+        reranker_settings={},
     ),
 )
 
@@ -291,7 +299,7 @@ knowledge_base = client.knowledge_bases.create(
     name="Example Knowledge Base",
     description="A sample knowledge base",
     document_types=["pdf", "txt"],
-    settings_=kb_settings
+    settings_=kb_settings,
 )
 print(f"Created Knowledge Base ID: {knowledge_base.id}")
 ```
@@ -321,16 +329,16 @@ from noxus_sdk.resources.knowledge_bases import (
     Source,
     DocumentSource,
     DocumentSourceConfig,
-    UpdateDocument
+    UpdateDocument,
 )
 
-#Get the knowledge base
+# Get the knowledge base
 kb = client.knowledge_bases.get(knowledge_base_id="your_kb_id")
 
-#Add a file (this process will take some time until the file is available)
+# Add a file (this process will take some time until the file is available)
 run_ids = kb.upload_document(
     files=["notebook_kb_test.txt"],
-    prefix="/files" #Where it will be stored on the KB
+    prefix="/files",  # Where it will be stored on the KB
 )
 print(f"Upload started with run IDs: {run_ids}")
 
@@ -350,10 +358,7 @@ if documents:
     doc = kb.get_document(documents[0].id)
     print(f"\nGot document: {doc.name}")
 
-    updated_doc = kb.update_document(
-        doc.id,
-        UpdateDocument(prefix="/updated/path")
-    )
+    updated_doc = kb.update_document(doc.id, UpdateDocument(prefix="/updated/path"))
     print(f"Updated document prefix to: {updated_doc.prefix}")
 
 # Refresh KB to see latest status
@@ -397,8 +402,7 @@ from noxus_sdk.resources.conversations import (
 
 # Create conversation tools
 web_research_tool = WebResearchTool(
-    enabled=True,
-    extra_instructions="Focus on recent and reliable sources."
+    enabled=True, extra_instructions="Focus on recent and reliable sources."
 )
 
 # Define conversation settings
@@ -407,11 +411,13 @@ settings = ConversationSettings(
     temperature=0.7,
     max_tokens=150,
     tools=[web_research_tool],
-    extra_instructions="Please be concise."
+    extra_instructions="Please be concise.",
 )
 
 # Create a new conversation
-conversation = client.conversations.create(name="Example Conversation", settings=settings)
+conversation = client.conversations.create(
+    name="Example Conversation", settings=settings
+)
 print(f"Created Conversation ID: {conversation.id}")
 ```
 
@@ -442,8 +448,7 @@ print(f"AI Response: {response.pydantic_message_parts} \n\n")
 
 # Message using web research tool
 web_research_message = MessageRequest(
-    content="What is the wordle word of yesterday?",
-    tool="web_research"
+    content="What is the wordle word of yesterday?", tool="web_research"
 )
 response = conversation.add_message(web_research_message)
 print(f"Web Research Tool response: {response.pydantic_message_parts} \n\n")
@@ -482,9 +487,12 @@ For applications that need non-blocking operations:
 ```python
 import asyncio
 
+
 async def conversation_example():
     # Create a conversation asynchronously
-    conversation = await client.conversations.acreate(name="Async Example", settings=settings)
+    conversation = await client.conversations.acreate(
+        name="Async Example", settings=settings
+    )
 
     # Send a message and get response asynchronously
     message = MessageRequest(content="How does quantum computing work?")
@@ -496,6 +504,7 @@ async def conversation_example():
     # Get all messages
     messages = await updated_conversation.aget_messages()
     return messages
+
 
 # Run the async function
 messages = asyncio.run(conversation_example())
@@ -515,40 +524,39 @@ from noxus_sdk.resources.conversations import (
     NoxusQaTool,
     KnowledgeBaseSelectorTool,
     KnowledgeBaseQaTool,
-    WorkflowTool
+    WorkflowTool,
 )
 
 # Web research tool
-web_tool = WebResearchTool(
-    enabled=True,
-    extra_instructions="Focus on academic sources"
-)
+web_tool = WebResearchTool(enabled=True, extra_instructions="Focus on academic sources")
 
 # Noxus Q&A tool
 noxus_qa_tool = NoxusQaTool(
-    enabled=True,
-    extra_instructions="Explain Noxus features in simple terms"
+    enabled=True, extra_instructions="Explain Noxus features in simple terms"
 )
 
 # Knowledge base selector tool
 kb_selector_tool = KnowledgeBaseSelectorTool(
-    enabled=True,
-    extra_instructions="Choose the most relevant knowledge base"
+    enabled=True, extra_instructions="Choose the most relevant knowledge base"
 )
 
 # Knowledge base Q&A tool with specific KB
 kb_qa_tool = KnowledgeBaseQaTool(
     enabled=True,
     kb_id="knowledge_base_uuid_here",
-    extra_instructions="Provide detailed answers from the knowledge base"
+    extra_instructions="Provide detailed answers from the knowledge base",
 )
 
 # Workflow execution tool
 workflow_tool = WorkflowTool(
     enabled=True,
-    workflow={"id": "your_workflow_id", "name": "Workflow Name", "description": "Workflow Description"},
+    workflow={
+        "id": "your_workflow_id",
+        "name": "Workflow Name",
+        "description": "Workflow Description",
+    },
     name="Data Analysis Workflow",
-    description="Run the data analysis workflow on provided input"
+    description="Run the data analysis workflow on provided input",
 )
 
 # Create settings with all tools
@@ -557,10 +565,12 @@ settings = ConversationSettings(
     temperature=0.7,
     max_tokens=150,
     tools=[web_tool, noxus_qa_tool, kb_selector_tool, kb_qa_tool, workflow_tool],
-    extra_instructions="Use the most appropriate tool for each query."
+    extra_instructions="Use the most appropriate tool for each query.",
 )
 
-conversation = client.conversations.create(name="Tooljacked Conversation", settings=settings)
+conversation = client.conversations.create(
+    name="Tooljacked Conversation", settings=settings
+)
 ```
 
 ### Agents (also known as Co-workers)
@@ -578,9 +588,13 @@ from noxus_sdk.resources.conversations import ConversationSettings
 # Workflow execution tool
 workflow_tool = WorkflowTool(
     enabled=True,
-    workflow={"id": "workflow_id", "name":"name for workflow", "description": "description for workflow"},
+    workflow={
+        "id": "workflow_id",
+        "name": "name for workflow",
+        "description": "description for workflow",
+    },
     name="Name for workflow",
-    description="Description for workflow"
+    description="Description for workflow",
 )
 
 
@@ -590,7 +604,7 @@ agent_settings = ConversationSettings(
     temperature=0.7,
     max_tokens=150,
     tools=[workflow_tool],
-    extra_instructions="Please be helpful and concise."
+    extra_instructions="Please be helpful and concise.",
 )
 
 # Create a new agent
@@ -615,9 +629,7 @@ agent = client.agents.get(agent_id="agent_id_here")
 ```python
 # Update an agent
 updated_agent = client.agents.update(
-    agent_id="agent_id_here",
-    name="Updated Agent Name",
-    settings=agent_settings
+    agent_id="agent_id_here", name="Updated Agent Name", settings=agent_settings
 )
 
 # Delete an agent
@@ -641,10 +653,7 @@ You can start a conversation with an agent using the `agent_id` parameter in the
 agent = client.agents.get(agent_id="agent_id")
 
 # Create a conversation with this agent
-conversation = client.conversations.create(
-    name="Chat with Agent",
-    agent_id=agent.id
-)
+conversation = client.conversations.create(name="Chat with Agent", agent_id=agent.id)
 
 # Now you can send messages to the conversation
 message = MessageRequest(content="Hello, what model are you using?")
@@ -652,7 +661,9 @@ response = conversation.add_message(message)
 print(f"Agent Response: {response.pydantic_message_parts}")
 
 # You can ask it to run a workflow. Assume we add provided the agent with the Simple Workflow created above
-message = MessageRequest(content="Hello, can you run Simple Workflow and tell it to tell a joke?")
+message = MessageRequest(
+    content="Hello, can you run Simple Workflow and tell it to tell a joke?"
+)
 response = conversation.add_message(message)
 print(f"Agent Response: {response.pydantic_message_parts}")
 ```
@@ -663,8 +674,7 @@ You can also create a conversation with the agent asynchronously
 async def create_agent_conversation():
     agent = await client.agents.aget(agent_id="agent_id")
     conversation = await client.conversations.acreate(
-        name="Async Agent Chat",
-        agent_id=agent.id
+        name="Async Agent Chat", agent_id=agent.id
     )
     return conversation
 ```
@@ -685,6 +695,7 @@ The SDK supports asynchronous operations for improved performance in I/O-bound t
 import asyncio
 from noxus_sdk.client import Client
 
+
 async def main():
     client = Client(api_key="your_api_key_here")
 
@@ -698,13 +709,14 @@ async def main():
         name="Async KB",
         description="Created asynchronously",
         document_types=["report"],
-        settings_=kb_settings # Using a settings object like defined above
+        settings_=kb_settings,  # Using a settings object like defined above
     )
 
     # Run a workflow and wait for completion asynchronously
     workflow = await client.workflows.aget("workflow_id")
     run = await workflow.arun({"input": "value"})
     result = await run.a_wait(interval=2)
+
 
 asyncio.run(main())
 ```
@@ -751,13 +763,12 @@ settings = ConversationSettings(
     temperature=0.7,
     max_tokens=150,
     tools=[],
-    extra_instructions="Please be concise."
+    extra_instructions="Please be concise.",
 )
 
 # Create a conversation with the retrieved model
 conversation = client.conversations.create(
-    name="Model-specific Conversation",
-    settings=settings
+    name="Model-specific Conversation", settings=settings
 )
 ```
 
@@ -789,7 +800,7 @@ for doc in kb.iter_documents():
     print(doc.name, doc.status)
 
 # Or materialize them
-docs = kb.list_documents()          # status=None → everything
+docs = kb.list_documents()  # status=None → everything
 trained = kb.list_documents("trained")  # a single status, one page
 ```
 
@@ -802,11 +813,9 @@ Beyond workflows, agents, conversations and knowledge bases, the client exposes:
 Structured data you can query with SQL.
 
 ```python
-table = client.tables.create(
-    "contacts", columns=[{"name": "email", "type": "text"}]
-)
+table = client.tables.create("contacts", columns=[{"name": "email", "type": "text"}])
 table.insert({"email": "a@b.com"})
-for row in table.iter_rows():           # auto-paginating
+for row in table.iter_rows():  # auto-paginating
     print(row)
 
 result = client.tables.query("select count(*) from contacts")
@@ -819,10 +828,10 @@ Create isolated environments and run commands/code in them
 ([OpenSandbox](https://github.com/opensandbox-group/OpenSandbox)-shaped).
 
 ```python
-with client.sandboxes.create(label="report") as sb:   # auto-destroyed on exit
+with client.sandboxes.create(label="report") as sb:  # auto-destroyed on exit
     sb.files.write("/work/run.py", "print('hi')")
     result = sb.commands.run("python /work/run.py")
-    print(result.stdout, result.exit_code)             # a non-zero exit is a result, not an error
+    print(result.stdout, result.exit_code)  # a non-zero exit is a result, not an error
 ```
 
 ### Triggers
@@ -854,19 +863,19 @@ for var in client.variables.list():
 from datetime import datetime, timedelta, timezone
 
 end = datetime.now(timezone.utc)
-client.analytics.get("flow_runs", end - timedelta(days=7), end)   # workspace metrics
+client.analytics.get("flow_runs", end - timedelta(days=7), end)  # workspace metrics
 
-client.insights.csat_score("agent-id", days=30)                   # agent dashboards
+client.insights.csat_score("agent-id", days=30)  # agent dashboards
 client.insights.top_topics("agent-id")
 ```
 
 ### Runs
 
 ```python
-client.runs.run_sync("workflow-id", {"input": "hello"})   # run and block for output
+client.runs.run_sync("workflow-id", {"input": "hello"})  # run and block for output
 run = client.runs.get("workflow-id", "run-id")
 run.stop()
-client.runs.search("error", search_in=["output"])         # full-text over run I/O
+client.runs.search("error", search_in=["output"])  # full-text over run I/O
 ```
 
 ### Admin & system keys
@@ -895,7 +904,7 @@ try:
     wf = client.workflows.get("does-not-exist")
 except NotFoundError as e:
     print(e.status_code, e.request_id)  # 404, ...
-except NoxusApiError as e:              # catch-all for any API error
+except NoxusApiError as e:  # catch-all for any API error
     print(e.status_code, e.body)
 ```
 
@@ -916,7 +925,7 @@ manager (sync or async) to release them deterministically, or call `client.close
 `await client.aclose()`:
 
 ```python
-with Client.from_env() as client:      # reads NOXUS_API_KEY / NOXUS_BACKEND_URL
+with Client.from_env() as client:  # reads NOXUS_API_KEY / NOXUS_BACKEND_URL
     client.workflows.list()
 ```
 
@@ -1007,10 +1016,14 @@ accurate, example-driven guidance for scripting the platform.
 
 ### Plugin resources
 
-Set `execution_slots = 1` on your `BasePlugin` subclass (the default). Each slot
-provides 1/8 CPU core and 256 MiB of memory. `noxus plugin generate-manifest`
-includes the count and `noxus plugin validate` reports it. Regenerate and
-reinstall after changing it. Installation uses at least 4 slots (1 GiB), then
-shrinks to the declared count once the worker starts. A larger declared count
-also increases the install budget. If an install or worker is killed for memory
-use, raise `execution_slots` or reduce memory use in the reported step.
+Set `"execution_slots"` in `manifest.json` (default 1). Each slot provides 1/8 CPU
+core and 256 MiB of memory. The platform reads it from `manifest.json` before the
+sandbox exists, so it never comes from the plugin class. `BasePlugin.execution_slots`
+and `BasePlugin.setup_command` are deprecated and ignored, and `noxus plugin validate`
+warns when a class sets them. `noxus plugin generate-manifest` keeps the
+`execution_slots` and `setup_command` already in `manifest.json`, and `validate`
+reports the count. Reinstall after changing it. Installation uses at least 4 slots
+(1 GiB), then shrinks to the declared count once the worker starts. A larger
+declared count also increases the install budget. If an install or worker is
+killed for memory use, raise `execution_slots` or reduce memory use in the reported
+step.
