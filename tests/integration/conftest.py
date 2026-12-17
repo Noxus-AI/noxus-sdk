@@ -83,16 +83,12 @@ def client(api_key: str):
 
 
 @pytest.fixture
-async def test_file():
-    f = Path("test_file.txt")
+async def test_file(tmp_path: Path):
+    # Each test its own file: parallel workers share the working directory,
+    # and one test's cleanup removed the file another was uploading.
+    f = tmp_path / "test_file.txt"
     f.write_text("Test content for document upload")
-
-    yield f
-
-    try:
-        f.unlink()
-    except Exception:
-        pass
+    return f
 
 
 @pytest.fixture

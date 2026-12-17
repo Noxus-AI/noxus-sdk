@@ -16,7 +16,7 @@ kb = client.knowledge_bases.create(
     name="Product Docs",
     description="Everything about the product",
     document_types=["pdf", "docx", "txt", "md"],
-    settings_=KBConfigV3(),          # defaults: multilingual embeddings, 2048/512 chunks
+    settings_=KBConfigV3(),  # defaults: multilingual embeddings, 2048/512 chunks
     version="v3",
 )
 print(kb.id)
@@ -29,10 +29,10 @@ print(kb.id)
 ## Manage KBs
 
 ```python
-client.knowledge_bases.list(page=1, page_size=10)     # -> list[KnowledgeBase]
+client.knowledge_bases.list(page=1, page_size=10)  # -> list[KnowledgeBase]
 client.knowledge_bases.get(kb_id)
 client.knowledge_bases.update(kb_id, name=None, description=None, document_types=None)
-client.knowledge_bases.delete(kb_id)                  # -> bool
+client.knowledge_bases.delete(kb_id)  # -> bool
 ```
 
 ## Adding documents
@@ -52,6 +52,7 @@ for run in client.knowledge_bases.get_runs(kb_id, run_ids=",".join(run_ids)):
 
 ```python
 from noxus_sdk.resources.knowledge_bases import Source
+
 client.knowledge_bases.train_document(kb_id, source=Source(...), prefix="/")
 ```
 
@@ -59,6 +60,7 @@ client.knowledge_bases.train_document(kb_id, source=Source(...), prefix="/")
 
 ```python
 from noxus_sdk.resources.knowledge_bases import CreateDocument
+
 doc = client.knowledge_bases.create_document(
     kb_id, CreateDocument(name="notes.txt", prefix="/misc")
 )
@@ -89,12 +91,14 @@ client.knowledge_bases.list_ingestion_documents(kb_id)
 
 ```python
 client.knowledge_bases.get_document(kb_id, document_id)
-client.knowledge_bases.download_document(kb_id, document_id)          # -> bytes
-client.knowledge_bases.update_document(kb_id, document_id, UpdateDocument(prefix="/new"))
+client.knowledge_bases.download_document(kb_id, document_id)  # -> bytes
+client.knowledge_bases.update_document(
+    kb_id, document_id, UpdateDocument(prefix="/new")
+)
 client.knowledge_bases.delete_document(kb_id, document_id)
-client.knowledge_bases.dismiss_document(kb_id, document_id)           # ignore an errored doc
-client.knowledge_bases.retry_document(kb_id, document_id)             # re-ingest one
-client.knowledge_bases.retry_all(kb_id)                              # re-ingest all failed
+client.knowledge_bases.dismiss_document(kb_id, document_id)  # ignore an errored doc
+client.knowledge_bases.retry_document(kb_id, document_id)  # re-ingest one
+client.knowledge_bases.retry_all(kb_id)  # re-ingest all failed
 ```
 
 ## Search
@@ -103,7 +107,9 @@ client.knowledge_bases.retry_all(kb_id)                              # re-ingest
 
 ```python
 for hit in client.knowledge_bases.search(kb_id, query="refund window", prefix="/"):
-    print(hit.score, hit.content, hit.source)   # SearchResult: score, content, source, document_source
+    print(
+        hit.score, hit.content, hit.source
+    )  # SearchResult: score, content, source, document_source
 ```
 
 **Document search** returns matching documents (metadata), not chunks:
@@ -115,10 +121,10 @@ client.knowledge_bases.search_documents(kb_id, query="invoice", limit=25)
 ## Structure, types & export
 
 ```python
-client.knowledge_bases.get_tree(kb_id, folder="/", max_depth=3)   # nested folder view
+client.knowledge_bases.get_tree(kb_id, folder="/", max_depth=3)  # nested folder view
 client.knowledge_bases.list_folder(kb_id, folder="/manuals")
-client.knowledge_bases.get_types()          # supported document types
-client.knowledge_bases.get_mime_types()     # supported MIME types
+client.knowledge_bases.get_types()  # supported document types
+client.knowledge_bases.get_mime_types()  # supported MIME types
 
 blob = client.knowledge_bases.export(kb_id, version="auto", set_active_on_import=False)
 client.knowledge_bases.import_(blob, version="auto", mode="clone", dry_run=False)
@@ -130,7 +136,9 @@ client.knowledge_bases.import_(blob, version="auto", mode="clone", dry_run=False
 
 ```python
 import openpyxl
-wb = openpyxl.Workbook(); ws = wb.active
+
+wb = openpyxl.Workbook()
+ws = wb.active
 ws.append(["name", "status", "size", "content_type", "created_at"])
 for doc in client.knowledge_bases.iter_documents(kb_id):
     ws.append([doc.name, doc.status, doc.size, doc.content_type, doc.created_at])

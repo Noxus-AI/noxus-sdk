@@ -8,12 +8,12 @@ script against the platform.
 ## Lifecycle
 
 ```python
-sb = client.sandboxes.create(label="my-job", persistent=False)   # -> Sandbox
-client.sandboxes.list()                                          # -> list[Sandbox]
+sb = client.sandboxes.create(label="my-job", persistent=False)  # -> Sandbox
+client.sandboxes.list()  # -> list[Sandbox]
 client.sandboxes.get(sandbox_id)
-client.sandboxes.delete(sandbox_id)                              # -> bool
-sb.kill()                                                        # same as delete, on the object
-sb.refresh()                                                     # re-fetch status
+client.sandboxes.delete(sandbox_id)  # -> bool
+sb.kill()  # same as delete, on the object
+sb.refresh()  # re-fetch status
 ```
 
 `persistent=False` sandboxes are cheap and cleaned up when idle; pass
@@ -29,7 +29,7 @@ with client.sandboxes.create(label="job") as sb:
     print(result.stdout)
 # sandbox is killed on exit, even if the block raises
 
-async with await client.sandboxes.acreate() as sb:   # async form
+async with await client.sandboxes.acreate() as sb:  # async form
     ...
 ```
 
@@ -38,19 +38,19 @@ async with await client.sandboxes.acreate() as sb:   # async form
 ```python
 result = sb.commands.run("python -c 'print(2+2)'", timeout=60)
 # Execution fields:
-result.stdout       # str
-result.stderr       # str
-result.exit_code    # int
-result.timed_out    # bool
+result.stdout  # str
+result.stderr  # str
+result.exit_code  # int
+result.timed_out  # bool
 ```
 
 ## Read & write files
 
 ```python
-sb.files.write("/work/script.py", "print('hi')")     # str or bytes
+sb.files.write("/work/script.py", "print('hi')")  # str or bytes
 sb.files.write("/work/blob.bin", b"\x00\x01")
-content = sb.files.read("/work/script.py")            # -> str
-raw = sb.files.read_bytes("/work/blob.bin")           # -> bytes
+content = sb.files.read("/work/script.py")  # -> str
+raw = sb.files.read_bytes("/work/blob.bin")  # -> bytes
 ```
 
 ## Recipe: run an SDK script inside the sandbox

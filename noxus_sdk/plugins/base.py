@@ -55,6 +55,9 @@ class BasePlugin(Generic[ConfigType]):
     description: str  # Short description of the plugin
     category: PluginCategory = PluginCategory.OTHER  # Category of the plugin
     author: str  # Author of the plugin
+    # Reverse-domain name ("com.acme.weather") that gives the plugin the same id
+    # in every environment it is installed in
+    identifier: str | None = None
 
     # Execution configuration
     execution: Literal["runtime", "docker", "remote"] = "runtime"
@@ -65,14 +68,9 @@ class BasePlugin(Generic[ConfigType]):
     # Required for execution == "remote"
     endpoint: str | None = None
 
-    # Optional shell command the platform runs inside the sandbox once at
-    # provision time (after the dependency install). Use it to install system
-    # packages or CLI tools nodes shell out to. Must be idempotent — a
-    # re-provision runs it again — and must never embed credentials.
+    # Deprecated and ignored: declare both in manifest.json, which the platform
+    # reads before the sandbox exists. Kept so plugins that set them still load.
     setup_command: str | None = None
-
-    # Sandbox budget for the warm worker, in manager slots (1/8 CPU + 256 MiB
-    # each). Raise it for plugins that crunch data in-process.
     execution_slots: int = 1
 
     # Internal variables (not exposed to the user)
@@ -124,13 +122,12 @@ class BasePlugin(Generic[ConfigType]):
             description=cls.description,
             category=cls.category,
             author=cls.author,
+            identifier=cls.identifier,
             dependencies=cls._plugin_dependencies(),
             config=cls.get_config_class().serialize(),
             execution=cls.execution,
             image=cls.image,
             endpoint=cls.endpoint,
-            setup_command=cls.setup_command,
-            execution_slots=cls.execution_slots,
             nodes=[node.get_definition() for node in v1_nodes],
             nodes_v2=[node.get_definition() for node in v2_nodes],
             integrations=[

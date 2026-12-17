@@ -1,7 +1,7 @@
-# Workflows, Runs & Agent-flows
+# Workflows & Runs
 
 `client.workflows` builds and versions flows; `client.runs` executes them and
-reads results; `client.agentflows` is the same shape for agent-flow definitions.
+reads results.
 
 ## Building a workflow
 
@@ -28,7 +28,7 @@ out = wf.node("OutputNode")
 wf.link(inp.output(), ai.input("variables", "Input 1"))
 wf.link(ai.output(), out.input())
 
-saved = client.workflows.save(wf)     # -> WorkflowDefinition (now has .id)
+saved = client.workflows.save(wf)  # -> WorkflowDefinition (now has .id)
 print(saved.id)
 ```
 
@@ -44,10 +44,10 @@ Node wiring API:
 ## Managing workflows
 
 ```python
-client.workflows.list(page=1, page_size=10)     # -> list[WorkflowDefinition]
-client.workflows.get(workflow_id)               # -> WorkflowDefinition
-client.workflows.save(wf)                        # create new
-client.workflows.update(workflow_id, wf, force=False)   # overwrite; force past conflict
+client.workflows.list(page=1, page_size=10)  # -> list[WorkflowDefinition]
+client.workflows.get(workflow_id)  # -> WorkflowDefinition
+client.workflows.save(wf)  # create new
+client.workflows.update(workflow_id, wf, force=False)  # overwrite; force past conflict
 client.workflows.delete(workflow_id)
 ```
 
@@ -58,18 +58,20 @@ From a `WorkflowDefinition` object you can also call `.save()`, `.update()`,
 
 ```python
 v = client.workflows.save_version(workflow_id, wf, name="v2", description="…")
-client.workflows.list_versions(workflow_id)      # -> list[WorkflowVersion]
+client.workflows.list_versions(workflow_id)  # -> list[WorkflowVersion]
 client.workflows.update_version(workflow_id, version_id, name, description, definition)
 ```
 
 ### Logs, export & import
 
 ```python
-client.workflows.get_logs(workflow_id)           # -> dict (run history/log rows)
-client.workflows.get_logs_columns(workflow_id)   # -> list[str]
+client.workflows.get_logs(workflow_id)  # -> dict (run history/log rows)
+client.workflows.get_logs_columns(workflow_id)  # -> list[str]
 
 blob = client.workflows.export(workflow_id, version="auto", include_dependencies=True)
-client.workflows.export_preview(workflow_id)     # -> dict (what an export contains)
+client.workflows.export_preview(
+    workflow_id, include_dependencies=True
+)  # -> dict (what an export contains)
 client.workflows.import_(blob, mode="clone", activate=False, dry_run=False)
 ```
 
@@ -84,8 +86,8 @@ Two ways to execute:
 **1. From the definition object → a `Run` you poll or stream**
 ```python
 wf = client.workflows.get(workflow_id)
-run = wf.run({"Input 1": "hello"})               # -> Run (queued)
-result = run.wait(output_only=True)              # blocks (polls every 5s), returns output
+run = wf.run({"Input 1": "hello"})  # -> Run (queued)
+result = run.wait(output_only=True)  # blocks (polls every 5s), returns output
 # or step through progress events:
 for event in wf.run_and_stream({"Input 1": "hello"}):
     print(event)
@@ -101,13 +103,15 @@ out = client.runs.run_sync(workflow_id, {"Input 1": "hello"}, output_only=True)
 ## The runs service
 
 ```python
-client.runs.list(workflow_id, page=1, page_size=10)      # -> list[Run]
-client.runs.get(workflow_id, run_id)                     # -> Run
+client.runs.list(workflow_id, page=1, page_size=10)  # -> list[Run]
+client.runs.get(workflow_id, run_id)  # -> Run
 client.runs.run_sync(workflow_id, input, output_only=False)
-client.runs.stop(run_id)                                 # -> Run (cancel)
-client.runs.get_data(run_id, fetch_structured_data=True) # full run payload
-client.runs.get_node_io(run_id, node_id, it=0)           # a node's inputs/outputs
-client.runs.search("invoice", limit=10, exact=True, search_in=None)  # search across runs
+client.runs.stop(run_id)  # -> Run (cancel)
+client.runs.get_data(run_id, fetch_structured_data=True)  # full run payload
+client.runs.get_node_io(run_id, node_id, it=0)  # a node's inputs/outputs
+client.runs.search(
+    "invoice", limit=10, exact=True, search_in=None
+)  # search across runs
 ```
 
 ### The `Run` object
@@ -117,20 +121,16 @@ Fields: `id`, `status`, `progress`, `progress_details`, `workflow_id`, `input`,
 
 Methods (each with an `a`-prefixed async twin):
 ```python
-run.wait(interval=5, output_only=False)   # poll until terminal; returns Run or output dict
-run.get_status()                          # -> str
-run.refresh()                             # re-fetch
-run.stop()                                # cancel
-run.data(fetch_structured_data=True)      # full payload
-for event in run.stream(etag=None):       # live RunEvents
+run.wait(
+    interval=5, output_only=False
+)  # poll until terminal; returns Run or output dict
+run.get_status()  # -> str
+run.refresh()  # re-fetch
+run.stop()  # cancel
+run.data(fetch_structured_data=True)  # full payload
+for event in run.stream(etag=None):  # live RunEvents
     print(event)
 ```
 
 `wait(output_only=True)` returns just the output dict; otherwise it returns the
 refreshed `Run`. Streaming yields `RunEvent`s as the run progresses.
-
-## Agent-flows
-
-`client.agentflows` mirrors `client.workflows` for agent-flow definitions:
-`list`, `get`, `save`, `update(..., force=False)`, `delete` (+ async twins),
-operating on `AgentFlowDefinition`.

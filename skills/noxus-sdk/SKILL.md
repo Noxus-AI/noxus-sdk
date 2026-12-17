@@ -16,7 +16,7 @@ description: >
 The public Python SDK for the Noxus AI backend. One `Client`, then everything
 hangs off it as a resource service (`client.workflows`, `client.agents`, …).
 Every method has a **sync** form and an **async** form prefixed with `a`
-(`list` / `alist`, `create` / `acreate`). This skill documents v0.6.0.
+(`list` / `alist`, `create` / `acreate`). This skill documents v0.7.0.
 
 > This is the **customer-facing** SDK (package `noxus_sdk`, repo `noxus-sdk/`).
 > Do not confuse it with the internal `noxus/` core library. When editing the
@@ -28,7 +28,6 @@ Every method has a **sync** form and an **async** form prefixed with `a`
 |---|---|---|
 | `workflows` | Build / version / export flows | [WORKFLOWS.md](WORKFLOWS.md) |
 | `runs` | Execute flows, stream, search runs | [WORKFLOWS.md](WORKFLOWS.md) |
-| `agentflows` | Agent-flow definitions | [WORKFLOWS.md](WORKFLOWS.md) |
 | `agents` | Agents (co-workers): CRUD, versions, publish | [AGENTS.md](AGENTS.md) |
 | `conversations` | Chat with an agent, stream messages | [AGENTS.md](AGENTS.md) |
 | `insights` | Agent insight dashboards (CSAT, topics…) | [AGENTS.md](AGENTS.md) |
@@ -55,8 +54,8 @@ The SDK ships `py.typed`, so downstream type-checkers see its types.
 ```python
 from noxus_sdk.client import Client
 
-client = Client(api_key="sk-...")                     # simplest
-client = Client.from_env()                            # NOXUS_API_KEY + NOXUS_BACKEND_URL
+client = Client(api_key="sk-...")  # simplest
+client = Client.from_env()  # NOXUS_API_KEY + NOXUS_BACKEND_URL
 ```
 
 `Client.__init__(api_key, base_url="https://backend.noxus.ai", extra_headers=None, *, load_nodes=True, load_me=True, max_retries=5)`
@@ -78,15 +77,15 @@ Get your API key in the Noxus UI: **Settings → Organization → Workspaces →
 The client keeps pooled `httpx` clients alive across calls. Close them when done:
 
 ```python
-with Client.from_env() as client:            # sync — auto-closes the pool
+with Client.from_env() as client:  # sync — auto-closes the pool
     workflows = client.workflows.list()
 
-async with Client.from_env() as client:      # async
+async with Client.from_env() as client:  # async
     workflows = await client.workflows.alist()
 
 # or explicitly
-client.close()          # sync pool
-await client.aclose()   # async pool
+client.close()  # sync pool
+await client.aclose()  # async pool
 ```
 
 ## Sync vs async
@@ -94,8 +93,8 @@ await client.aclose()   # async pool
 Every service method exists twice. Same arguments, `a`-prefixed for async:
 
 ```python
-kbs = client.knowledge_bases.list()                 # sync
-kbs = await client.knowledge_bases.alist()          # async
+kbs = client.knowledge_bases.list()  # sync
+kbs = await client.knowledge_bases.alist()  # async
 ```
 
 Returned resource objects also carry async variants (`agent.update` /
@@ -112,10 +111,10 @@ from noxus_sdk.errors import NoxusApiError, NotFoundError, RateLimitedError
 try:
     agent = client.agents.get(agent_id)
 except NotFoundError:
-    ...                        # 404
+    ...  # 404
 except RateLimitedError as e:
-    ...                        # 429 after retries exhausted
-except NoxusApiError as e:     # any other 4xx/5xx
+    ...  # 429 after retries exhausted
+except NoxusApiError as e:  # any other 4xx/5xx
     print(e.status_code, e.body, e.request_id)
 ```
 
@@ -142,7 +141,7 @@ that page provide auto-paginating iterators (`iter_*` / async `aiter_*`) so you
 never hand-roll page loops:
 
 ```python
-for doc in client.knowledge_bases.iter_documents(kb_id):   # all statuses, all pages
+for doc in client.knowledge_bases.iter_documents(kb_id):  # all statuses, all pages
     print(doc.name)
 
 for row in table.iter_rows(search="active"):
@@ -161,7 +160,7 @@ events (`deployments.iter_events`) — each with an `a`-prefixed async twin.
 **Run a workflow and get its output**
 ```python
 run = client.workflows.get(workflow_id).run({"Input 1": "hello"})
-output = run.wait(output_only=True)          # blocks until done, returns output
+output = run.wait(output_only=True)  # blocks until done, returns output
 ```
 
 **Chat with an agent in a fresh conversation**
@@ -176,7 +175,9 @@ print(reply)
 **Export every document in a KB to an Excel file** (the flagship data task)
 ```python
 import openpyxl
-wb = openpyxl.Workbook(); ws = wb.active
+
+wb = openpyxl.Workbook()
+ws = wb.active
 ws.append(["name", "status", "size", "content_type"])
 for doc in client.knowledge_bases.iter_documents(kb_id):
     ws.append([doc.name, doc.status, doc.size, doc.content_type])
