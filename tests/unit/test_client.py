@@ -332,3 +332,18 @@ def test_default_base_url_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("NOXUS_BACKEND_URL", raising=False)
     client = Client(api_key="k", load_nodes=False, load_me=False)
     assert client.base_url == "https://backend.noxus.ai"
+
+
+# ── organization keys ───────────────────────────────────────────────────
+
+
+def test_workspace_id_names_the_workspace_of_every_call() -> None:
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("X-Workspace-Id"))
+        return httpx.Response(200, json={})
+
+    _client(handler, workspace_id="ws-1").get("/v1/workflows")
+    _client(handler).get("/v1/workflows")
+    assert seen == ["ws-1", None]
