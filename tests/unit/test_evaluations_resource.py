@@ -90,6 +90,8 @@ async def test_acreate_evaluator_sends_body() -> None:
             "type": "agent_llm_judge",
             "name": "judge",
             "config": {"model": ["preset:cost"]},
+            "test_case_id": None,
+            "expected_output": None,
         },
     )
     assert evaluator.type == "agent_llm_judge"
@@ -113,6 +115,25 @@ async def test_arun_evaluation_sends_body_and_returns() -> None:
         },
     )
     assert out == {"run_ids": ["r1", "r2"]}
+
+
+@pytest.mark.asyncio
+async def test_run_evaluation_sends_a_supplied_idempotency_key() -> None:
+    svc, client = _svc()
+    gid, sid = uuid4(), uuid4()
+    expected_body = {
+        "version_id": None,
+        "test_case_ids": None,
+        "wait_for_completion": False,
+        "idempotency_key": "key-1",
+    }
+
+    svc.run_evaluation(str(gid), str(sid), idempotency_key="key-1")
+    await svc.arun_evaluation(str(gid), str(sid), idempotency_key="key-1")
+
+    url = f"/v1/groups/{gid}/test-suites/{sid}/run-evaluation"
+    client.post.assert_called_once_with(url, expected_body)
+    client.apost.assert_awaited_once_with(url, expected_body)
 
 
 @pytest.mark.asyncio
